@@ -24,18 +24,21 @@ const TOOLTIP = {
 }
 
 function normalizarTexto(texto) {
+  // Remove acentos para a busca aceitar nomes digitados sem diacríticos.
   return String(texto ?? '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
 }
 
+// Usa bilhões ou milhões para manter os valores do ranking mais curtos.
 function formatarPibCurto(valor) {
   if (!Number.isFinite(valor)) return 'Indisponível'
   if (valor >= 1e9) return formatarBilhoes(valor, 1)
   return `R$ ${formatarNumero(valor / 1e6, 1)} mi`
 }
 
+// Exibe o ranking estadual e os dados do município selecionado.
 export default function MunicipiosBahia() {
   const [listaEstado, setListaEstado] = useState({
     carregando: true,
@@ -54,6 +57,7 @@ export default function MunicipiosBahia() {
     perCapita: [],
   })
 
+  // Carrega o ranking municipal quando a tela abre.
   useEffect(() => {
     let ativo = true
 
@@ -79,6 +83,7 @@ export default function MunicipiosBahia() {
         })
       })
 
+    // Evita atualizar o estado se a resposta chegar depois de sair da tela.
     return () => {
       ativo = false
     }
@@ -86,6 +91,7 @@ export default function MunicipiosBahia() {
 
   useEffect(() => {
     if (!municipioId) return undefined
+    // Busca novamente as séries quando muda a seleção da tabela.
     let ativo = true
 
     buscarSerieMunicipioBahia(municipioId)
@@ -115,14 +121,17 @@ export default function MunicipiosBahia() {
     }
   }, [municipioId])
 
+  // A busca ignora acentos e filtra os nomes da lista carregada.
   const termo = normalizarTexto(busca.trim())
   const filtrados = termo
     ? listaEstado.municipios.filter((m) => normalizarTexto(m.nome).includes(termo))
     : listaEstado.municipios
 
+  // Usa o primeiro resultado enquanto não houver seleção correspondente.
   const municipioSelecionado =
     listaEstado.municipios.find((m) => m.id === municipioId) ?? listaEstado.municipios[0]
 
+  // Esconde o histórico anterior enquanto os dados da nova seleção carregam.
   const carregandoDetalhe = detalheEstado.carregando || detalheEstado.id !== municipioId
   const pibAtual = detalheEstado.pib.at(-1)
   const perCapitaAtual = detalheEstado.perCapita.at(-1)

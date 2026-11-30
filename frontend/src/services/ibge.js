@@ -1,5 +1,6 @@
 import { CACHE_TTL_MS, comCache } from './cache.js'
 
+// Endereço base usado nas consultas aos agregados do IBGE.
 export const IBGE_URL = 'https://servicodados.ibge.gov.br/api/v3/agregados'
 
 export const UNIT_TRANSFORM = {
@@ -10,6 +11,7 @@ export const UNIT_TRANSFORM = {
     'Cruzeiros',
 }
 
+// Cada unidade informa o fator necessário para converter o valor para reais.
 export const UNIT_CURRENCY = {
   Reais: {
     type: 'Reais',
@@ -45,6 +47,7 @@ const MARCADORES_AUSENTES = new Set([
   '+infinity',
 ])
 
+// Converte valores recebidos da API; marcadores e valores inválidos viram null.
 export function converterNumero(valor) {
   if (typeof valor === 'number') {
     return Number.isFinite(valor) ? valor : null
@@ -55,6 +58,7 @@ export function converterNumero(valor) {
   }
 
   const texto = String(valor).trim()
+  // O IBGE usa marcadores textuais para períodos sem dado numérico.
   if (MARCADORES_AUSENTES.has(texto.toLowerCase())) {
     return null
   }
@@ -63,6 +67,7 @@ export function converterNumero(valor) {
   return Number.isFinite(numero) ? numero : null
 }
 
+// Ajusta nomes conhecidos de unidades antes de exibi-los na interface.
 export function normalizarUnidade(unidade) {
   if (!unidade || typeof unidade !== 'string') return unidade
 
@@ -77,6 +82,7 @@ export function normalizarUnidade(unidade) {
   return unidade
 }
 
+// Procura a regra de conversão ligada à unidade informada pelo IBGE.
 export function obterConfiguracaoMoeda(unidade) {
   if (!unidade || typeof unidade !== 'string') return null
 
@@ -101,12 +107,14 @@ export function obterConfiguracaoMoeda(unidade) {
   return null
 }
 
+// Limita a precisão do cálculo para reduzir erros de arredondamento.
 export function multiplicarComPrecisao(valor, multiplicador = 1) {
   const numero = converterNumero(valor)
   if (numero === null) return null
   return Number((numero * multiplicador).toPrecision(15))
 }
 
+// Preserva os anos publicados e completa apenas anos ainda sem valor anual fechado.
 export function completarPibAnual(anuais = {}, trimestrais = {}, multiplicador = 1) {
   const completos = { ...anuais }
   const anosExistentes = Object.keys(anuais)
@@ -114,6 +122,7 @@ export function completarPibAnual(anuais = {}, trimestrais = {}, multiplicador =
   const porAno = {}
 
   for (const [periodo, valor] of Object.entries(trimestrais ?? {})) {
+    // Só completa anos ainda ausentes e com código trimestral válido.
     if (periodo.length !== 6 || !/^\d{6}$/.test(periodo)) continue
 
     const ano = periodo.slice(0, 4)
@@ -130,6 +139,7 @@ export function completarPibAnual(anuais = {}, trimestrais = {}, multiplicador =
   }
 
   for (const [ano, trimestres] of Object.entries(porAno)) {
+    // A soma anual só é feita quando os quatro trimestres estão disponíveis.
     if (
       Object.hasOwn(trimestres, '01') &&
       Object.hasOwn(trimestres, '02') &&
@@ -150,6 +160,7 @@ export function completarPibAnual(anuais = {}, trimestrais = {}, multiplicador =
   )
 }
 
+// Converte o mapa de períodos da API em uma lista cronológica de valores válidos.
 export function extrairSerieLimpa(blocoResultados) {
   if (!blocoResultados || typeof blocoResultados !== 'object') {
     return []
@@ -164,12 +175,14 @@ export function extrairSerieLimpa(blocoResultados) {
     .sort((a, b) => String(a.periodo).localeCompare(String(b.periodo)))
 }
 
+// Padroniza a resposta e prepara a série usada pelas telas e pelos cálculos.
 export function limparRespostaVariavel(dadosBrutos) {
   if (!Array.isArray(dadosBrutos) || dadosBrutos.length === 0) {
     throw new Error('O IBGE não retornou dados para essa consulta.')
   }
 
   const data = dadosBrutos[0]
+  // Converte valores monetários para reais antes de montar a série.
   const unit = obterConfiguracaoMoeda(data.unidade)
   const resultados = []
 
@@ -211,6 +224,7 @@ function omitirChaves(objeto, chaves) {
   return copia
 }
 
+// Retira metadados que a tela não usa e limita listas muito longas.
 export function limparMetadadosAgregado(metadadosBrutos, classificacaoLimit = 20) {
   if (!metadadosBrutos || typeof metadadosBrutos !== 'object') {
     throw new Error('Metadados inválidos retornados pelo IBGE.')
@@ -238,6 +252,7 @@ export function limparMetadadosAgregado(metadadosBrutos, classificacaoLimit = 20
   }
 }
 
+// Faz a chamada ao IBGE e informa quando a resposta HTTP não foi bem-sucedida.
 async function requisitarJsonIbge(url, fetchFn = globalThis.fetch) {
   const resposta = await fetchFn(url)
   if (!resposta.ok) {
@@ -246,6 +261,7 @@ async function requisitarJsonIbge(url, fetchFn = globalThis.fetch) {
   return resposta.json()
 }
 
+// Monta a URL com período, localidade e classificação, usando o cache da consulta.
 export async function buscarValoresAgregado(
   agregadoId,
   variavelId,
@@ -280,6 +296,7 @@ export async function buscarValoresAgregado(
   )
 }
 
+// Junta a série anual aos trimestres para completar anos sem fechamento anual.
 export async function obterDadosPibAnual(opcoes = {}) {
   const {
     agregadoAnualId = 6784,
@@ -344,6 +361,7 @@ export async function obterDadosPibAnual(opcoes = {}) {
   )
 }
 
+// Usa a população do mesmo ano ou estima com os anos disponíveis mais próximos.
 function obterPopulacaoParaAno(ano, anosDisponiveis, popPorAno) {
   if (Object.hasOwn(popPorAno, ano)) {
     return popPorAno[ano]
@@ -373,6 +391,7 @@ function obterPopulacaoParaAno(ano, anosDisponiveis, popPorAno) {
   return null
 }
 
+// Busca PIB e população da Bahia e calcula a razão correspondente a cada ano.
 export async function obterDadosPibPerCapitaBahia(opcoes = {}) {
   const {
     ttlMs = CACHE_TTL_MS,
@@ -431,6 +450,7 @@ export async function obterDadosPibPerCapitaBahia(opcoes = {}) {
   )
 }
 
+// Busca o PIB municipal mais recente, ordena os municípios e calcula sua participação.
 export async function buscarPibMunicipiosBahia(opcoes = {}) {
   const {
     ttlMs = CACHE_TTL_MS,
@@ -487,6 +507,7 @@ export async function buscarPibMunicipiosBahia(opcoes = {}) {
   )
 }
 
+// Carrega PIB e população do município para montar a série e o valor per capita.
 export async function buscarSerieMunicipioBahia(municipioId, opcoes = {}) {
   const {
     ttlMs = CACHE_TTL_MS,
@@ -546,11 +567,13 @@ export async function buscarSerieMunicipioBahia(municipioId, opcoes = {}) {
   )
 }
 
+// Retorna apenas a lista de pontos da série anual do PIB.
 export async function buscarPibAnual(opcoes = {}) {
   const dados = await obterDadosPibAnual(opcoes)
   return dados.serie
 }
 
+// Lista os agregados do IBGE e devolve o trecho pedido pela paginação.
 export async function buscarAgregados({
   limit = 20,
   offset = 0,
@@ -573,6 +596,7 @@ export async function buscarAgregados({
   }
 }
 
+// Busca os metadados e pagina as variáveis e classificações do agregado.
 export async function buscarInfoAgregado(
   id,
   {

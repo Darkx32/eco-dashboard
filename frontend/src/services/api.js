@@ -12,16 +12,19 @@ import {
   obterDadosPibPerCapitaBahia,
 } from './ibge.js'
 
+// Busca uma série do IBGE e devolve os pontos já limpos para a interface.
 export async function buscarSerie(agregadoId, variavelId, classificacao = null, opcoes = {}) {
   const resposta = await buscarValoresAgregado(agregadoId, variavelId, classificacao, opcoes)
   return resposta.serie
 }
 
+// Escolhe a consulta certa para o indicador e padroniza os dados retornados.
 export async function buscarIndicador(indicador, opcoes = {}) {
   if (!indicador || typeof indicador !== 'object') {
     throw new Error('Configuração de indicador inválida.')
   }
 
+  // Este indicador combina PIB e população para estimar o valor per capita.
   if (indicador.calculo === 'pibPerCapitaBahia') {
     const resposta = await obterDadosPibPerCapitaBahia(opcoes)
     return {
@@ -31,6 +34,7 @@ export async function buscarIndicador(indicador, opcoes = {}) {
     }
   }
 
+  // Alguns indicadores precisam de uma série trimestral para completar a anual.
   if (indicador.complementoTrimestral) {
     const complemento = indicador.complementoTrimestral
     const resposta = await obterDadosPibAnual({
@@ -50,6 +54,7 @@ export async function buscarIndicador(indicador, opcoes = {}) {
     }
   }
 
+  // Indicadores comuns usam uma consulta; a localidade padrão é o Brasil.
   const resposta = await buscarValoresAgregado(
     indicador.agregadoId,
     indicador.variavelId,

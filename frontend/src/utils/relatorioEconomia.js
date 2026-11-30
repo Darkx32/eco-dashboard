@@ -1,7 +1,9 @@
 import { filtrarSerie, formatarPeriodo } from './dadosEconomia.js'
 
+// Resume os valores dentro do período escolhido.
 export function calcularRelatorio(dados, inicio = '', fim = '') {
   const registros = filtrarSerie(dados, inicio, fim)
+  // Valores indisponíveis não entram nos cálculos estatísticos.
   const validos = registros.filter(({ valor }) => Number.isFinite(valor))
   if (validos.length === 0) return null
 
@@ -9,9 +11,11 @@ export function calcularRelatorio(dados, inicio = '', fim = '') {
   const final = validos.at(-1)
   const comparavel = validos.length > 1
   const diferenca = comparavel ? final.valor - inicial.valor : null
+  // Usa o valor inicial absoluto para calcular a variação percentual.
   const variacao = comparavel && inicial.valor !== 0
     ? (diferenca / Math.abs(inicial.valor)) * 100
     : null
+  // Registra também os períodos em que os valores mínimo e máximo aparecem.
   const menor = Math.min(...validos.map(({ valor }) => valor))
   const maior = Math.max(...validos.map(({ valor }) => valor))
 
@@ -28,6 +32,7 @@ export function calcularRelatorio(dados, inicio = '', fim = '') {
   }
 }
 
+// Formata o valor com a unidade usada pelo indicador.
 export function formatarValorRelatorio(valor, unidade) {
   if (!Number.isFinite(valor)) return 'Indisponível'
   const numero = valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -36,6 +41,7 @@ export function formatarValorRelatorio(valor, unidade) {
   return numero
 }
 
+// Em indicadores percentuais, a diferença é mostrada em pontos percentuais.
 export function formatarVariacaoRelatorio(relatorio, unidade) {
   const valor = unidade === '%' ? relatorio.diferenca : relatorio.variacao
   if (valor == null || !Number.isFinite(valor)) return 'Não calculável'
@@ -47,6 +53,7 @@ export function formatarVariacaoRelatorio(relatorio, unidade) {
   return `${numero}${unidade === '%' ? ' p.p.' : '%'}`
 }
 
+// Monta a frase do relatório conforme o tipo e a quantidade de dados disponíveis.
 export function gerarResumoRelatorio(indicador, relatorio) {
   const periodo = (p) => formatarPeriodo(p, indicador.frequencia)
   const valor = (v) => formatarValorRelatorio(v, indicador.unidade)

@@ -1,9 +1,14 @@
+// Tempo padrão que uma consulta fica guardada: 15 minutos.
 export const CACHE_TTL_MS = 15 * 60 * 1000
+// Separa as chaves deste painel das demais entradas do navegador.
 export const CACHE_PREFIX = 'eco-api-cache:v1:'
 
+// Mantém uma cópia rápida em memória e outra persistente no navegador.
 const memoriaCache = new Map()
+// Evita repetir a mesma consulta enquanto ela ainda está em andamento.
 const requisicoesEmAndamento = new Map()
 
+// Retorna o storage quando disponível; se o navegador bloquear o acesso, segue sem ele.
 function obterStorage() {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
@@ -18,12 +23,14 @@ function obterStorage() {
   return null
 }
 
+// Garante o prefixo da aplicação antes de ler ou gravar a chave.
 function normalizarChave(chave) {
   const texto = String(chave)
   return texto.startsWith(CACHE_PREFIX) ? texto : `${CACHE_PREFIX}${texto}`
 }
 
 function entradaValida(entrada, agora) {
+  // Entradas vencidas ou incompletas não devem ser reutilizadas.
   return (
     entrada !== null &&
     typeof entrada === 'object' &&
@@ -44,6 +51,7 @@ function removerEntrada(chaveNormalizada) {
   }
 }
 
+// Remove entradas vencidas ou inválidas da memória e do storage.
 function limparExpirados(agora = Date.now()) {
   for (const [chave, entrada] of memoriaCache.entries()) {
     if (!entradaValida(entrada, agora)) {
@@ -76,6 +84,7 @@ function limparExpirados(agora = Date.now()) {
   }
 }
 
+// Procura primeiro na memória e depois no storage; uma entrada válida volta à memória.
 function lerEntradaCache(chave, agora = Date.now()) {
   const chaveNormalizada = normalizarChave(chave)
   const emMemoria = memoriaCache.get(chaveNormalizada)
@@ -106,11 +115,13 @@ function lerEntradaCache(chave, agora = Date.now()) {
   }
 }
 
+// Devolve os dados da entrada ou null quando não existe cache válido.
 export function obterCache(chave, agora = Date.now()) {
   const entrada = lerEntradaCache(chave, agora)
   return entrada ? entrada.dados : null
 }
 
+// Salva os dados com prazo de validade e tenta liberar espaço se o storage estiver cheio.
 export function salvarCache(chave, dados, ttlMs = CACHE_TTL_MS, agora = Date.now()) {
   if (!Number.isFinite(ttlMs) || ttlMs <= 0) {
     return null
@@ -143,6 +154,7 @@ export function salvarCache(chave, dados, ttlMs = CACHE_TTL_MS, agora = Date.now
   return entrada
 }
 
+// Reaproveita resultados válidos e evita consultas iguais em paralelo.
 export async function comCache(
   chave,
   buscarFn,
@@ -159,10 +171,12 @@ export async function comCache(
 
     const pendente = requisicoesEmAndamento.get(chaveNormalizada)
     if (pendente) {
+      // Chamadas simultâneas para a mesma chave compartilham a promessa.
       return pendente
     }
   }
 
+  // Guarda o resultado quando termina e remove a consulta da lista de pendências.
   const promessa = Promise.resolve()
     .then(() => buscarFn())
     .then((resultado) => {
@@ -181,6 +195,7 @@ export async function comCache(
   return promessa
 }
 
+// Limpa as chaves que começam pelo prefixo informado, nos três caches.
 export function limparCache(prefixo = CACHE_PREFIX) {
   const corresponde = (chave) =>
     chave.startsWith(prefixo) || chave.startsWith(`${CACHE_PREFIX}${prefixo}`)
