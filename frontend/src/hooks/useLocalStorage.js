@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 
+// Mantém um valor no estado do React e tenta preservá-lo entre visitas.
 export function useLocalStorage(key, initialValue) {
+  // Recupera a preferência salva ou usa o valor inicial se não estiver disponível.
   const [storedValue, setStoredValue] = useState(() => {
     try {
       const item = window.localStorage.getItem(key);
@@ -12,6 +14,7 @@ export function useLocalStorage(key, initialValue) {
   });
 
   useEffect(() => {
+    // Salva cada alteração como JSON para preservar números e textos.
     try {
       window.localStorage.setItem(key, JSON.stringify(storedValue));
     } catch (error) {
